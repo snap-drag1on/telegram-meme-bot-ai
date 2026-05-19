@@ -1,4 +1,6 @@
 import base64
+import io
+from PIL import Image
 from groq import AsyncGroq
 from config import GROQ_API_KEY
 
@@ -6,11 +8,21 @@ client = AsyncGroq(api_key=GROQ_API_KEY)
 
 async def analyze_image_for_meme(image_path: str) -> str:
     """
-    Rasmni Groq API orqali tahlil qiladi va mem iborasini qaytaradi.
+    Rasmni optimallashtiradi va Groq API orqali tahlil qiladi.
     """
     try:
-        with open(image_path, "rb") as image_file:
-            image_base64 = base64.b64encode(image_file.read()).decode("utf-8")
+        # Rasmni ochish va hajmini kamaytirish (Groq API uchun optimallashtirish)
+        with Image.open(image_path) as img:
+            # Agar rasm juda katta bo'lsa, uni kichraytiramiz
+            max_size = (800, 800)
+            img.thumbnail(max_size)
+            
+            # Rasmni byte ko'rinishiga o'tkazish
+            buffer = io.BytesIO()
+            img.save(buffer, format="JPEG", quality=80)
+            image_bytes = buffer.getvalue()
+            
+        image_base64 = base64.b64encode(image_bytes).decode("utf-8")
 
         chat_completion = await client.chat.completions.create(
             messages=[
@@ -31,9 +43,10 @@ async def analyze_image_for_meme(image_path: str) -> str:
                     ],
                 }
             ],
-            model="llama-3.2-11b-vision-preview",
+            model="llama-3.2-11b-vision-instant",
         )
         return chat_completion.choices[0].message.content
     except Exception as e:
-        print(f"AI Service Error: {e}")
+        import traceback
+        traceback.print_exc()
         return "Kechirasiz, rasm tahlilida xatolik yuz berdi."
